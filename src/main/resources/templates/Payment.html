@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Manual Payment Test</title>
+</head>
+
+<body>
+
+<h2>Seat Booking Payment</h2>
+
+<label>Enter PNR:</label>
+<input type="text" id="pnr"/>
+<br><br>
+
+<button onclick="startPayment()">Pay Now</button>
+
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+
+<script>
+
+async function startPayment() {
+
+    const pnr = document.getElementById("pnr").value;
+
+    if(!pnr){
+        alert("Enter PNR");
+        return;
+    }
+
+    // 1️⃣ create order
+    const response = await fetch(
+        `http://localhost:9347/api/payment/create-order/${pnr}`,
+        { method: "POST" }
+    );
+
+    const order = await response.json();
+
+    // 2️⃣ Razorpay checkout
+    const options = {
+        key: order.key,
+        amount: order.amount,
+        currency: order.currency,
+        name: "SK Tickets",
+        description: "Seat Booking Payment",
+        order_id: order.orderId,
+
+        handler: async function (payment) {
+
+            // 3️⃣ verify payment
+            await fetch("http://localhost:9347/api/payment/verify", {
+                method: "POST",
+                headers: {"Content-Type":"application/json"},
+                body: JSON.stringify({
+                    razorpayOrderId: payment.razorpay_order_id,
+                    razorpayPaymentId: payment.razorpay_payment_id,
+                    razorpaySignature: payment.razorpay_signature,
+                    pnr: order.pnr
+                })
+            });
+
+            alert("✅ Payment Success! Booking Confirmed");
+        }
+    };
+
+    const rzp = new Razorpay(options);
+    rzp.open();
+}
+
+</script>
+
+</body>
+</html>
